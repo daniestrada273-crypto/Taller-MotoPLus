@@ -3,7 +3,7 @@
 -- Actualizado conforme al Diagrama Entidad-Relación (ER)
 -- ==========================================================
 
-CREATE DATABASE Taller-MotorPlus-BD;
+CREATE DATABASE "Taller-MotorPlus-BD";
 \c "Taller-MotorPlus-BD"
 
 -- 1. Tabla de Clientes
