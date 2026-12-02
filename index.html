@@ -834,6 +834,54 @@
       return String(valor ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
+    // Avisos en pantalla (OBS-01, U4-E3): sustituyen a los cuadros de alerta nativos del navegador
+    function notificar(mensaje, tipo) {
+      const texto = String(mensaje ?? '');
+      const t = texto.toLowerCase();
+
+      if (!tipo) {
+        if (/error|no se pudo|no se puede|ya cuenta|no existe|insuficiente|inv[aá]lid/.test(t)) tipo = 'error';
+        else if (/por favor|debe |seleccione|introduzca|indique|capture|falta|no hay/.test(t)) tipo = 'aviso';
+        else if (/registrad|guardad|actualizad|aprobad|autoriz|correctamente|exitos|terminad/.test(t)) tipo = 'exito';
+        else tipo = 'info';
+      }
+
+      const estilos = {
+        exito: ['border-emerald-500', 'text-emerald-400', '✓', 'Listo'],
+        error: ['border-red-500', 'text-red-400', '✕', 'Error'],
+        aviso: ['border-amber-500', 'text-amber-400', '!', 'Revisa'],
+        info:  ['border-orange-500', 'text-orange-400', 'i', 'Aviso']
+      }[tipo] || ['border-orange-500', 'text-orange-400', 'i', 'Aviso'];
+
+      let contenedor = document.getElementById('contenedorAvisos');
+      if (!contenedor) {
+        contenedor = document.createElement('div');
+        contenedor.id = 'contenedorAvisos';
+        contenedor.setAttribute('aria-live', 'polite');
+        contenedor.className = 'fixed top-4 right-4 z-[9999] flex flex-col gap-2 w-80 max-w-[90vw]';
+        document.body.appendChild(contenedor);
+      }
+
+      const aviso = document.createElement('div');
+      aviso.setAttribute('role', tipo === 'error' ? 'alert' : 'status');
+      aviso.className = `bg-zinc-900 text-white border border-zinc-700 border-l-4 ${estilos[0]} rounded-xl shadow-2xl p-3 text-xs flex items-start gap-2`;
+      aviso.innerHTML = `
+        <span class="font-black text-base leading-none ${estilos[1]}">${estilos[2]}</span>
+        <div class="flex-1 min-w-0">
+          <p class="font-bold ${estilos[1]} text-[10px] uppercase tracking-wide">${estilos[3]}</p>
+          <p class="whitespace-pre-line break-words">${esc(texto)}</p>
+        </div>
+        <button type="button" class="text-zinc-400 hover:text-white font-bold leading-none" aria-label="Cerrar aviso">✕</button>`;
+
+      const cerrar = () => aviso.remove();
+      aviso.querySelector('button').addEventListener('click', cerrar);
+      contenedor.appendChild(aviso);
+      setTimeout(cerrar, tipo === 'error' ? 9000 : 6000);
+    }
+
+    // Todas las alertas del sistema usan los avisos en pantalla
+    window.alert = function (mensaje) { notificar(mensaje); };
+
     // Función global para sincronizar datos con PostgreSQL a través del backend
     async function cargarDatosDesdeServidor() {
       try {
