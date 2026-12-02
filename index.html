@@ -2366,6 +2366,55 @@
       }
     }
 
+    // Resumen de cuenta para el cliente (DEF-01, U4-E3): servicio base + trabajos adicionales autorizados
+    function construirResumenCuentaCliente(listaExtras) {
+      if (usuarioActivo.rol !== 'Cliente' || !usuarioActivo.placaAsociada) return '';
+
+      const placa = usuarioActivo.placaAsociada.toUpperCase();
+      const orden = ordenesActivas.find(o => (o.placas || '').toUpperCase() === placa);
+      if (!orden) return '';
+
+      const base = Number.isFinite(parseFloat(orden.costo_base)) ? parseFloat(orden.costo_base) : 1500;
+      const deLaOrden = listaExtras.filter(t => (t.folio_orden || t.folio) === orden.folio);
+      const sumar = (estado) => deLaOrden
+        .filter(t => (t.estado_autorizacion || t.estadoAutorizacion || 'Pendiente') === estado)
+        .reduce((acc, t) => acc + (parseFloat(t.costo) || 0), 0);
+
+      const autorizados = sumar('Aprobado');
+      const pendientes = sumar('Pendiente');
+      const totalActual = base + autorizados;
+
+      return `
+        <div class="rounded-xl border border-orange-200 bg-orange-50 p-4 mb-3 text-xs space-y-1.5">
+          <div class="flex justify-between items-center border-b border-orange-200 pb-2">
+            <span class="font-black text-orange-900 uppercase tracking-wide text-[11px]">Resumen de tu cuenta</span>
+            <span class="font-mono font-bold text-blue-700">${esc(orden.folio)}</span>
+          </div>
+          <div class="flex justify-between text-zinc-700">
+            <span>Servicio base</span>
+            <span class="font-mono font-semibold">$${base.toFixed(2)} MXN</span>
+          </div>
+          <div class="flex justify-between text-zinc-700">
+            <span>Trabajos adicionales autorizados</span>
+            <span class="font-mono font-semibold">$${autorizados.toFixed(2)} MXN</span>
+          </div>
+          <div class="flex justify-between border-t border-orange-200 pt-1.5 text-sm font-black text-zinc-900">
+            <span>Total actual</span>
+            <span class="font-mono text-emerald-700">$${totalActual.toFixed(2)} MXN</span>
+          </div>
+          ${pendientes > 0 ? `
+            <div class="flex justify-between text-amber-800">
+              <span>Pendientes de tu respuesta</span>
+              <span class="font-mono font-semibold">+ $${pendientes.toFixed(2)} MXN</span>
+            </div>
+            <div class="flex justify-between text-amber-900 font-bold">
+              <span>Total si autorizas todos</span>
+              <span class="font-mono">$${(totalActual + pendientes).toFixed(2)} MXN</span>
+            </div>` : ''}
+          <p class="text-[10px] text-zinc-500 pt-1">Solo se cobran los trabajos que autorices. Si aplica un descuento, se calcula al momento del pago.</p>
+        </div>`;
+    }
+
     function renderizarTrabajosAdicionales() {
       const contenedor = document.getElementById('contenedorListaTrabajosExtras');
 
@@ -2374,12 +2423,14 @@
         listaAMostrar = trabajosAdicionales.filter(t => (t.placas || '').toUpperCase() === usuarioActivo.placaAsociada.toUpperCase());
       }
 
+      const resumenCuenta = construirResumenCuentaCliente(listaAMostrar);
+
       if (listaAMostrar.length === 0) {
-        contenedor.innerHTML = `<div class="p-4 bg-zinc-50 rounded-xl text-center text-zinc-400 italic text-xs">No hay solicitudes de trabajos adicionales pendientes.</div>`;
+        contenedor.innerHTML = resumenCuenta + `<div class="p-4 bg-zinc-50 rounded-xl text-center text-zinc-400 italic text-xs">No hay solicitudes de trabajos adicionales pendientes.</div>`;
         return;
       }
 
-      contenedor.innerHTML = listaAMostrar.map(t => {
+      contenedor.innerHTML = resumenCuenta + listaAMostrar.map(t => {
         const estadoAuth = t.estado_autorizacion || t.estadoAutorizacion || 'Pendiente';
         const ordenCerrada = (ordenesActivas.find(o => o.folio === (t.folio_orden || t.folio)) || {}).estado === 'Terminado';
         const fechaTxt = t.fecha_hora_autorizacion || t.fecha_registro || t.fecha;
